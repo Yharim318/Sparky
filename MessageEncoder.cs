@@ -1,10 +1,10 @@
 using System.Text;
 
 namespace Sparky;
-public class MessageEncoder(CancellationToken stoppingToken)
+public class MessageEncoder()
 {
     bool IsEnded;
-    string message;
+    string message = "";
     readonly List<byte> fullBuffer = [];
     string bufferString = "";
         

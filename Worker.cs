@@ -32,9 +32,9 @@ public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundS
                     logger.LogInformation("Client said: {message} as {ep}", m?.GetContent(), m?.endPoint);
                 foreach (Socket socket in server.sockets)
                 {
-                    if (socket.RemoteEndPoint != m?.EndPoint)
+                    if (socket.RemoteEndPoint?.ToString() != m?.endPoint)
                     {
-                        
+                        _ = server.SendMessage(m!, socket);
                     }
                 }
             };

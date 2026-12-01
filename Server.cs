@@ -18,7 +18,7 @@ public class Server(AddressFamily family, SocketType socketType, ProtocolType pr
         {
             Socket client = await socket.AcceptAsync();
             sockets.Add(client);
-            MessageEncoder encoder = new MessageEncoder(stoppingToken);
+            MessageEncoder encoder = new MessageEncoder();
             _ = HandleConnectionAsync(client, encoder);
         }
     }
@@ -43,13 +43,13 @@ public class Server(AddressFamily family, SocketType socketType, ProtocolType pr
             }
         }
         sockets.Remove(client);
-        msg?.Invoke(new Message("Client closed", Type.delivery, client.RemoteEndPoint));
+        msg?.Invoke(new Message("Client closed", Type.delivery, client.RemoteEndPoint?.ToString()));
         client.Close();
     }
 
     public async Task SendMessage(Message message, Socket client)
     {
-        await socket.SendToAsync(Encoding.UTF32.GetBytes(JsonSerializer.Serialize(message) + "\0"), message.EndPoint);
+        await client.SendAsync(Encoding.UTF32.GetBytes(JsonSerializer.Serialize(message) + "\0"));
     }
 
     public async void Start()

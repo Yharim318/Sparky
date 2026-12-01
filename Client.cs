@@ -7,7 +7,7 @@ using System.Text.Json;
 public class Client(AddressFamily family, SocketType socketType, ProtocolType protocolType, CancellationToken stoppingToken)
 {
     readonly Socket socket = new(family, socketType, protocolType);
-    MessageEncoder encoder = new MessageEncoder(stoppingToken);
+    MessageEncoder encoder = new MessageEncoder();
     async Task RecieveConnectionAsync()
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -26,12 +26,12 @@ public class Client(AddressFamily family, SocketType socketType, ProtocolType pr
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            string message = JsonSerializer.Serialize(new Message(Console.ReadLine(), Type.notification, socket.RemoteEndPoint));
+            string? line = Console.ReadLine();
+            if (line == null)
+                break;
+            string message = JsonSerializer.Serialize(new Message(line, Type.notification, socket.RemoteEndPoint?.ToString()));
             byte[] data;
-            if (message != null)
-                data = encoder.Encode(message + '\0');
-            else break;
-
+            data = encoder.Encode(message + '\0');
             int bytesSent = await socket.SendAsync(data.AsMemory(), stoppingToken);
         }
     }
