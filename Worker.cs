@@ -17,7 +17,7 @@ public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundS
         }
         else
         {
-            client = new Client(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp, stoppingToken);
+            client = new Client(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp, logger, stoppingToken);
             client.Start();
         }
     }

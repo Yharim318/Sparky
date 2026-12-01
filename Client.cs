@@ -4,23 +4,26 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 
-public class Client(AddressFamily family, SocketType socketType, ProtocolType protocolType, CancellationToken stoppingToken)
+public class Client(AddressFamily family, SocketType socketType, ProtocolType protocolType, ILogger<Worker> logger, CancellationToken stoppingToken)
 {
     readonly Socket socket = new(family, socketType, protocolType);
     MessageEncoder encoder = new MessageEncoder();
     async Task RecieveConnectionAsync()
     {
+        DnsEndPoint endPoint = new("wsl-ssh", 5000);
         while (!stoppingToken.IsCancellationRequested)
         {
-            DnsEndPoint endPoint = new("wsl-ssh", 5000);
-
             await socket.ConnectAsync(endPoint, stoppingToken);
 
             await Task.WhenAll(Task.Run(HandleConnectionAsync), RecieveDataAsync());
 
-            socket.Shutdown(SocketShutdown.Both);
-            socket.Close();
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation("Connection lost, attempting reconnection in 5 seconds...");
+            await Task.Delay(5000);
         }
+
+        socket.Shutdown(SocketShutdown.Both);
+        socket.Close();
     }
     async Task HandleConnectionAsync()
     {
