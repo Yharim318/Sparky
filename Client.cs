@@ -13,12 +13,15 @@ public class Client(AddressFamily family, SocketType socketType, ProtocolType pr
         DnsEndPoint endPoint = new("wsl-ssh", 5000);
         while (!stoppingToken.IsCancellationRequested)
         {
-            await socket.ConnectAsync(endPoint, stoppingToken);
-
-            await Task.WhenAll(Task.Run(HandleConnectionAsync), RecieveDataAsync());
-
-            if (logger.IsEnabled(LogLevel.Information))
-                logger.LogInformation("Connection lost, attempting reconnection in 5 seconds...");
+            try
+            {
+                await socket.ConnectAsync(endPoint, stoppingToken);
+                await Task.WhenAll(Task.Run(HandleConnectionAsync), RecieveDataAsync());
+            } catch (Exception e)
+            {
+                if (logger.IsEnabled(LogLevel.Information))
+                    logger.LogInformation("Connection lost, attempting reconnection in 5 seconds...");
+            }
             await Task.Delay(5000);
         }
 
