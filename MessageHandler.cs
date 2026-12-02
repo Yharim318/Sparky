@@ -115,7 +115,7 @@ class MessageHandler()
             encoder.PurgeBuffer(ref bufferString);
             if (encoder.GetEndedStatus())
             {   
-                Message? m = JsonSerializer.Deserialize<Message>(bufferString);
+                Message m = JsonSerializer.Deserialize<Message>(bufferString)!;
                 switch (m.type)
                 {
                     case Type.beat:
@@ -123,6 +123,7 @@ class MessageHandler()
                         break;
                     default:
                         Console.WriteLine("Client {0} said {1}", m?.endPoint, m?.content);
+                        Notifier.Show(m!);
                         break;
                 }
                 bufferString = "";

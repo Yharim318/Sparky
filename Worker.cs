@@ -16,8 +16,8 @@ public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundS
             server = new Server(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp, logger, stoppingToken);
             server.Start();
             heartbeat = new HeartBeat(server);
-            heartbeat.Start(stoppingToken);
             Subscribe();
+            _ = heartbeat.Start(stoppingToken);
         }
         else
         {
@@ -40,6 +40,11 @@ public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundS
                     {
                         _ = MessageHandler.SendMessage(m!, socket);
                     }
+                }
+
+                if (OperatingSystem.IsWindows())
+                {
+                    
                 }
             };
         }
