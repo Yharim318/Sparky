@@ -4,11 +4,12 @@ using System.Net.Sockets;
 public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundService
 {
     readonly string mode = config["mode"]?.ToLower() ?? "client";
+    public static readonly int bufferSize = 4;
     Server? server;
     Client? client;
-    public static event Action<Message, Socket>? messageRecieved;
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        MessageHandler.stoppingToken = stoppingToken;
         if (mode == "server")
         {
             server = new Server(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp, logger, stoppingToken);
@@ -26,15 +27,15 @@ public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundS
     {
         if (server != null)
         {
-            server?.msg += (m) =>
+            MessageHandler.serverMessageRecieved += (m) =>
             {
                 if (logger.IsEnabled(LogLevel.Information))
                     logger.LogInformation("Client said: {message} as {ep}", m?.GetContent(), m?.endPoint);
-                foreach (Socket socket in server.sockets)
+                foreach (Socket socket in MessageHandler.serverClients!)
                 {
                     if (socket.RemoteEndPoint?.ToString() != m?.endPoint)
                     {
-                        _ = server.SendMessage(m!, socket);
+                        _ = MessageHandler.SendMessage(m!, socket);
                     }
                 }
             };

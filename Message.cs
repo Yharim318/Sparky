@@ -23,5 +23,6 @@ public enum Type
 {
         notification,
         delivery,
+        beat
         
 }
