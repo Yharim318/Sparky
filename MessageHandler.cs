@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -78,8 +79,10 @@ class MessageHandler()
             {
                 await socket!.ConnectAsync(endPoint, stoppingToken);
                 Console.WriteLine("Connected to Server");
-                await Task.WhenAll(Task.Run(() => HandleConnectionAsync(encoder)), RecieveDataAsync(encoder));
-            } catch (Exception e)
+                using var token = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                await Task.WhenAny(HandleConnectionAsync(encoder, token.Token), RecieveDataAsync(encoder));
+                token.Cancel();
+            } catch (Exception)
             {
             }
             await Task.Delay(5);
@@ -89,17 +92,22 @@ class MessageHandler()
         socket.Close();
     }
 
-    public static async Task HandleConnectionAsync(MessageEncoder encoder)
+    public static async Task HandleConnectionAsync(MessageEncoder encoder, CancellationToken token)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        while (!token.IsCancellationRequested)
         {
-            string? line = Console.ReadLine();
-            if (line == null)
-                break;
-            string message = JsonSerializer.Serialize(new Message(line, Type.notification, socket!.RemoteEndPoint?.ToString()));
-            byte[] data;
-            data = encoder.Encode(message + '\0');
-            int bytesSent = await socket.SendAsync(data.AsMemory(), stoppingToken);
+            using var pipe = new NamedPipeServerStream("sparky", PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            await pipe.WaitForConnectionAsync(token);
+            using var reader = new StreamReader(pipe);
+            string? line;
+            while ((line = await reader.ReadLineAsync(token)) != null)
+            {
+                string message = JsonSerializer.Serialize(new Message(line, Type.notification, socket!.RemoteEndPoint?.ToString()));
+                byte[] data;
+                data = encoder.Encode(message + '\0');
+                int bytesSent = await socket.SendAsync(data.AsMemory(), token);
+                
+            }
         }
     }
 
