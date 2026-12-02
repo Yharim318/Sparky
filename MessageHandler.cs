@@ -10,6 +10,8 @@ class MessageHandler()
     public static Socket? socket;
     public static readonly List<Socket>? serverClients = [];
     public static event Action<Message?>? serverMessageRecieved;
+    public static event Action<Socket>? beatRecieved;
+    public static event Action<Socket, bool>? clientConnected;
 
     public static async Task AcceptConnectionsAsync(Socket socket)
     {
@@ -18,6 +20,7 @@ class MessageHandler()
         {
             Socket client = await MessageHandler.socket.AcceptAsync();
             serverClients!.Add(client);
+            clientConnected?.Invoke(client, true);
             MessageEncoder encoder = new MessageEncoder();
             _ = HandleServerConnectionAsync(client, encoder);
         }
@@ -37,7 +40,15 @@ class MessageHandler()
             {   
                 Message? m = JsonSerializer.Deserialize<Message>(bufferString);
                 m?.endPoint = client.RemoteEndPoint?.ToString();
-                serverMessageRecieved?.Invoke(m);
+                switch (m?.type)
+                {
+                    case Type.beat:
+                        beatRecieved?.Invoke(client);
+                        break;
+                    default:
+                        serverMessageRecieved?.Invoke(m);
+                        break;
+                }
                 bufferString = "";
                 encoder.Enabled(true);
             }
@@ -45,6 +56,7 @@ class MessageHandler()
         serverClients!.Remove(client);
         serverMessageRecieved?.Invoke(new Message("Client closed", Type.delivery, client.RemoteEndPoint?.ToString()));
         client.Close();
+        clientConnected?.Invoke(client, false);
     }
 
     public static async Task SendMessage(Message message, Socket client)
@@ -52,12 +64,13 @@ class MessageHandler()
         await client.SendAsync(Encoding.UTF32.GetBytes(JsonSerializer.Serialize(message) + "\0"));
     }
     /// <summary>
-    /// Start the client side connection reception
+    /// Start the client side connection reception.
     /// DO NOT USE ON SERVER CODE
     /// </summary>
     /// <returns></returns>
-    public static async Task RecieveConnectionAsync(MessageEncoder encoder)
+    public static async Task RecieveClientConnectionAsync(MessageEncoder encoder, Socket _socket)
     {
+        socket = _socket;
         DnsEndPoint endPoint = new("wsl-ssh", 5000);
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -65,7 +78,7 @@ class MessageHandler()
             {
                 await socket!.ConnectAsync(endPoint, stoppingToken);
                 Console.WriteLine("Connected to Server");
-                await Task.WhenAll(HandleConnectionAsync(encoder), RecieveDataAsync(encoder));
+                await Task.WhenAll(Task.Run(() => HandleConnectionAsync(encoder)), RecieveDataAsync(encoder));
             } catch (Exception e)
             {
             }

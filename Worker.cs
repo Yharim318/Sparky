@@ -7,6 +7,7 @@ public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundS
     public static readonly int bufferSize = 4;
     Server? server;
     Client? client;
+    HeartBeat? heartbeat;
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         MessageHandler.stoppingToken = stoppingToken;
@@ -14,6 +15,8 @@ public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundS
         {
             server = new Server(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp, logger, stoppingToken);
             server.Start();
+            heartbeat = new HeartBeat(server);
+            heartbeat.Start(stoppingToken);
             Subscribe();
         }
         else
