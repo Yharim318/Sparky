@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-Sparky-4ff5fb04-d454-4261-b16a-687b578c4bf3</UserSecretsId>
-    <AndroidSdkDirectory>C:\Android\sdk</AndroidSdkDirectory>
+    <!--AndroidSdkDirectory>C:\Android\sdk</AndroidSdkDirectory -->
   </PropertyGroup>
 
   <ItemGroup>
