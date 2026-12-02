@@ -15,10 +15,10 @@ public class MessageEncoder()
     public void AddBytes(List<byte> bytes)
     {
         fullBuffer.AddRange(bytes);
-        while (fullBuffer.Count >= Worker.bufferSize && !IsEnded)
+        while (fullBuffer.Count >= 4 && !IsEnded)
         {
-            message = Encoding.UTF32.GetString(fullBuffer.GetRange(0,Worker.bufferSize).ToArray());
-            fullBuffer.RemoveRange(0,Worker.bufferSize);
+            message = Encoding.UTF32.GetString(fullBuffer.GetRange(0, 4).ToArray());
+            fullBuffer.RemoveRange(0, 4);
             if (message == "\0")
             {
                 IsEnded = true;
@@ -46,11 +46,11 @@ public class MessageEncoder()
         IsEnded = !enabled;
         if (IsEnded)
         {
-            while (fullBuffer.Count >= Worker.bufferSize)
+            while (fullBuffer.Count >= 4)
             {
-                message = Encoding.UTF32.GetString([.. fullBuffer.GetRange(0, Worker.bufferSize)]);
+                message = Encoding.UTF32.GetString([.. fullBuffer.GetRange(0, 4)]);
                 bufferString += message;
-                fullBuffer.RemoveRange(0, Worker.bufferSize);
+                fullBuffer.RemoveRange(0, 4);
                 if (message == "\0")
                     IsEnded = true;
             }
