@@ -116,7 +116,15 @@ class MessageHandler()
             if (encoder.GetEndedStatus())
             {   
                 Message? m = JsonSerializer.Deserialize<Message>(bufferString);
-                Console.WriteLine("Client {0} said {1}", m?.endPoint, m?.content);
+                switch (m.type)
+                {
+                    case Type.beat:
+                        await SendMessage(new Message("ba-dump", Type.beat, socket.LocalEndPoint!.ToString()), socket);
+                        break;
+                    default:
+                        Console.WriteLine("Client {0} said {1}", m?.endPoint, m?.content);
+                        break;
+                }
                 bufferString = "";
                 encoder.Enabled(true);
             }

@@ -9,15 +9,26 @@ public class HeartBeat(Server server)
     public readonly PeriodicTimer timer = new(TimeSpan.FromSeconds(2));
     private List<Socket>? sockets;
     private ConcurrentDictionary<Socket, DateTime> keys = new ConcurrentDictionary<Socket, DateTime>();
-    public async void Start(CancellationToken stoppingToken)
+    public async Task Start(CancellationToken stoppingToken)
     {
         sockets = MessageHandler.serverClients;
         MessageHandler.clientConnected += (s, b) =>
         {
             if (b)
+            {
                 keys[s] = DateTime.UtcNow;
+                _ = MessageHandler.SendMessage(new Message("ba-dump", Type.beat, s.RemoteEndPoint?.ToString()), s);
+            }
             else
                 keys.TryRemove(s, out _);
+        };
+
+        MessageHandler.beatRecieved += async (s) =>
+        {
+            keys[s] = DateTime.UtcNow;
+            await Task.Delay(2000);
+            Message m = new Message("ba-dump", Type.beat, MessageHandler.socket?.LocalEndPoint?.ToString());
+            _ = MessageHandler.SendMessage(m, s);
         };
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
