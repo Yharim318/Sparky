@@ -1,17 +1,20 @@
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
 namespace Sparky;
 class MessageHandler()
 {
+    public static bool isConnectedToServer;
     public static CancellationToken stoppingToken;
     public static Socket? socket;
     public static readonly List<Socket>? serverClients = [];
     public static event Action<Message?>? serverMessageRecieved;
-    public static event Action<Socket>? beatRecieved;
+    public static event Action<Socket>? serverBeatRecieved;
+    public static event Action? clientBeatRecieved;
     public static event Action<Socket, bool>? clientConnected;
 
     public static async Task AcceptConnectionsAsync(Socket socket)
@@ -44,7 +47,7 @@ class MessageHandler()
                 switch (m?.type)
                 {
                     case Type.beat:
-                        beatRecieved?.Invoke(client);
+                        serverBeatRecieved?.Invoke(client);
                         break;
                     default:
                         serverMessageRecieved?.Invoke(m);
@@ -72,20 +75,26 @@ class MessageHandler()
     public static async Task RecieveClientConnectionAsync(MessageEncoder encoder, Socket _socket)
     {
         socket = _socket;
-        DnsEndPoint endPoint = new("wsl-ssh", 5000);
+        DnsEndPoint endPoint = new(Worker.GetHostName(), 5000);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
                 await socket!.ConnectAsync(endPoint, stoppingToken);
                 Console.WriteLine("Connected to Server");
+                isConnectedToServer = true;
                 using var token = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                 await Task.WhenAny(HandleConnectionAsync(encoder, token.Token), RecieveDataAsync(encoder));
                 token.Cancel();
             } catch (Exception)
             {
             }
-            await Task.Delay(5);
+            if (!isConnectedToServer)
+            {
+                socket = new Socket(socket.AddressFamily, socket.SocketType, socket.ProtocolType);
+            }
+            await Task.Delay(50);
+            
         }
 
         socket!.Shutdown(SocketShutdown.Both);
@@ -96,7 +105,14 @@ class MessageHandler()
     {
         while (!token.IsCancellationRequested)
         {
-            using var pipe = new NamedPipeServerStream("sparky", PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            using var pipe = new NamedPipeServerStream
+                (
+                    "sparky", 
+                    PipeDirection.In, 
+                    1, 
+                    PipeTransmissionMode.Byte, 
+                    PipeOptions.Asynchronous
+                );
             await pipe.WaitForConnectionAsync(token);
             using var reader = new StreamReader(pipe);
             string? line;
@@ -127,6 +143,7 @@ class MessageHandler()
                 switch (m.type)
                 {
                     case Type.beat:
+                        clientBeatRecieved!.Invoke();
                         await SendMessage(new Message("ba-dump", Type.beat, socket.LocalEndPoint!.ToString()), socket);
                         break;
                     default:

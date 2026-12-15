@@ -23,7 +23,7 @@ public class HeartBeat(Server server)
                 keys.TryRemove(s, out _);
         };
 
-        MessageHandler.beatRecieved += async (s) =>
+        MessageHandler.serverBeatRecieved += async (s) =>
         {
             keys[s] = DateTime.UtcNow;
             await Task.Delay(2000);

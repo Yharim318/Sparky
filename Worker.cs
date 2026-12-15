@@ -4,6 +4,7 @@ using System.Net.Sockets;
 public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundService
 {
     readonly string mode = config["mode"]?.ToLower() ?? "client";
+    static string hostName = "wsl-ssh";
     public static readonly int bufferSize = 4;
     Server? server;
     Client? client;
@@ -53,4 +54,5 @@ public class Worker(ILogger<Worker> logger, IConfiguration config) : BackgroundS
             
         }
     }
+    public static string GetHostName() => hostName;
 }
